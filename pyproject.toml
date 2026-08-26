@@ -1,6 +1,6 @@
 [project]
 name = "rulereach-delegate"
-version = "0.1.0"
+version = "0.1.1"
 description = "Audit what reaches a Claude Code subagent: instructions, skills and tools that delegation drops without an error."
 readme = "README.md"
 requires-python = ">=3.10"
