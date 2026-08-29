@@ -11,7 +11,7 @@ from rulereach_delegate import checks, report
 from rulereach_delegate.cli import main
 from rulereach_delegate.config import load as load_config
 from rulereach_delegate.discovery import directives, find_imports, scan, split_list
-from rulereach_delegate.model import Kind, Severity
+from rulereach_delegate.model import Kind, Scope, Severity
 from rulereach_delegate.startup import compose
 from rulereach_delegate.tools import resolve
 
@@ -153,6 +153,53 @@ def test_plugin_agent_without_a_name_is_a_warning_not_an_error(tmp_path: Path) -
     (plugin / "agents/helper.md").write_text("---\ndescription: Helps\n---\n\nHelp.\n", "utf-8")
     findings = checks.run(scan(tmp_path))
     assert [finding.severity for finding in findings] == [Severity.WARNING]
+
+
+def test_scan_can_include_user_agents(tmp_path: Path) -> None:
+    repo_root = tmp_path / "repo"
+    repo_root.mkdir()
+    agents = tmp_path / "home" / ".claude" / "agents"
+    agents.mkdir(parents=True)
+    (agents / "daily.md").write_text(
+        "---\nname: daily\ndescription: Checks daily work\ntools: Read\n---\n\nCheck.\n",
+        encoding="utf-8",
+    )
+
+    repo = scan(repo_root, agents_dirs=[agents])
+    definition = repo.definitions[0]
+    assert definition.scope is Scope.USER
+    assert definition.relpath.startswith("user:")
+    assert definition.name == "daily"
+
+
+def test_user_agent_findings_do_not_drive_check_exit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    agents = tmp_path / "home" / ".claude" / "agents"
+    agents.mkdir(parents=True)
+    (agents / "broken.md").write_text(
+        "---\nname: broken\n---\n\nMissing description.\n",
+        encoding="utf-8",
+    )
+
+    assert main(["check", str(repo), "--agents-dir", str(agents)]) == 0
+    assert "user:" in capsys.readouterr().out
+
+
+def test_explain_can_use_agent_dir(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    agents = tmp_path / "home" / ".claude" / "agents"
+    agents.mkdir(parents=True)
+    (agents / "reader.md").write_text(
+        "---\nname: reader\ndescription: Reads files\ntools: Read\n---\n\nRead.\n",
+        encoding="utf-8",
+    )
+
+    assert main(["explain", "reader", "--path", str(repo), "--agents-dir", str(agents)]) == 0
+    assert "reader" in capsys.readouterr().out
 
 
 def test_exclude_keeps_fixtures_out_of_a_self_scan() -> None:

@@ -139,6 +139,12 @@ def _skipped(root: Path, path: Path, exclude: list[str]) -> bool:
     return any(_matches(pattern, relative.as_posix()) for pattern in exclude)
 
 
+def _relpath(path: Path, root: Path, scope: Scope) -> str:
+    if scope is Scope.USER:
+        return f"user:{path.as_posix()}"
+    return path.relative_to(root).as_posix()
+
+
 def _plugin_roots(root: Path, exclude: list[str]) -> list[Path]:
     return [
         manifest.parent.parent
@@ -151,7 +157,7 @@ def _definition(path: Path, root: Path, scope: Scope) -> Definition:
     frontmatter, body, error = parse_frontmatter(_read(path))
     return Definition(
         path=path,
-        relpath=path.relative_to(root).as_posix(),
+        relpath=_relpath(path, root, scope),
         kind=Kind.AGENT_FILE,
         scope=scope,
         frontmatter=frontmatter,
@@ -214,7 +220,11 @@ def _memory_files(root: Path, exclude: list[str]) -> list[Memory]:
     return [found[key] for key in sorted(found)]
 
 
-def scan(root: Path, exclude: list[str] | None = None) -> Repo:
+def scan(
+    root: Path,
+    exclude: list[str] | None = None,
+    agents_dirs: list[Path] | None = None,
+) -> Repo:
     """Walk ``root`` once and collect definitions, skills and memory files."""
     root = root.resolve()
     excluded = list(exclude or [])
@@ -240,6 +250,21 @@ def scan(root: Path, exclude: list[str] | None = None) -> Repo:
             continue
         if path.name == "SKILL.md":
             skills.append(_skill(path, root, scope_of(path)))
+
+    known_definitions = {definition.path.resolve() for definition in definitions}
+    for agents_dir in agents_dirs or []:
+        agents_root = agents_dir.expanduser().resolve()
+        if not agents_root.is_dir():
+            continue
+        for path in sorted(agents_root.rglob("*.md")):
+            resolved = path.resolve()
+            if (
+                path.is_file()
+                and resolved not in known_definitions
+                and not _skipped(agents_root, path, excluded)
+            ):
+                definitions.append(_definition(resolved, root, Scope.USER))
+                known_definitions.add(resolved)
 
     for skill in skills:
         if skill.forks:

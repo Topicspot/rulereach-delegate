@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- Add `--include-user` and repeatable `--agents-dir` options so `check`, `list`, and
+  `explain` can inspect user-scope agent directories without letting those findings change
+  the repository exit code.
+
 ## [0.1.1] - 2026-08-26
 
 First release published to PyPI. No functional changes: the `0.1.0` tag was built

@@ -57,10 +57,15 @@ Nothing is sent anywhere: the tool reads files and exits. No API keys, no networ
 rulereach-delegate check                  # report what delegation loses, exit 1 on errors
 rulereach-delegate check --strict         # exit 1 on warnings and notes too
 rulereach-delegate check --check tools-zero          # one check at a time
+rulereach-delegate check --include-user   # also inspect ~/.claude/agents
+rulereach-delegate check --agents-dir path/to/agents
 rulereach-delegate check --exclude "tests/fixtures/**"
 rulereach-delegate list                   # every subagent and forking skill
 rulereach-delegate explain code-reviewer  # what that agent starts with
 ```
+
+User-scope agent findings are labelled with `user:` and do not affect the repository exit
+code, so CI behaviour stays unchanged.
 
 `explain` is the answer to "why did the subagent ignore that":
 
